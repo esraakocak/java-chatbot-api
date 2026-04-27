@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Java Chatbot</title>
+    <style>
+        :root {
+            color-scheme: light;
+            --page: #f4f7fb;
+            --panel: #ffffff;
+            --text: #1f2937;
+            --muted: #6b7280;
+            --line: #d9e2ef;
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --user: #2563eb;
+            --bot: #eef2f7;
+            --shadow: 0 18px 45px rgba(31, 41, 55, 0.13);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: Arial, Helvetica, sans-serif;
+            background:
+                    radial-gradient(circle at top left, rgba(37, 99, 235, 0.12), transparent 32rem),
+                    linear-gradient(135deg, #f8fbff 0%, var(--page) 100%);
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+
+        .chat-shell {
+            width: min(920px, 100%);
+            height: min(720px, calc(100vh - 48px));
+            min-height: 520px;
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            box-shadow: var(--shadow);
+            display: grid;
+            grid-template-rows: auto 1fr auto;
+            overflow: hidden;
+        }
+
+        .chat-header {
+            padding: 22px 24px;
+            border-bottom: 1px solid var(--line);
+            background: #ffffff;
+        }
+
+        .chat-header h1 {
+            margin: 0 0 6px;
+            font-size: 24px;
+            line-height: 1.2;
+        }
+
+        .chat-header p {
+            margin: 0;
+            color: var(--muted);
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .messages {
+            padding: 22px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            background: #fbfdff;
+        }
+
+        .message-row {
+            display: flex;
+        }
+
+        .message-row.user {
+            justify-content: flex-end;
+        }
+
+        .message {
+            max-width: min(680px, 88%);
+            padding: 13px 15px;
+            border-radius: 8px;
+            line-height: 1.55;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            font-size: 15px;
+        }
+
+        .message.user {
+            background: var(--user);
+            color: #ffffff;
+        }
+
+        .message.bot {
+            background: var(--bot);
+            color: var(--text);
+            border: 1px solid #e2e8f0;
+        }
+
+        .composer {
+            border-top: 1px solid var(--line);
+            background: #ffffff;
+            padding: 16px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .composer input {
+            flex: 1;
+            min-width: 0;
+            height: 48px;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 0 14px;
+            font-size: 15px;
+            color: var(--text);
+            outline: none;
+        }
+
+        .composer input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+        }
+
+        .composer button {
+            height: 48px;
+            min-width: 108px;
+            border: 0;
+            border-radius: 8px;
+            background: var(--primary);
+            color: #ffffff;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .composer button:hover {
+            background: var(--primary-dark);
+        }
+
+        .composer button:disabled {
+            cursor: not-allowed;
+            background: #93a9d4;
+        }
+
+        @media (max-width: 640px) {
+            body {
+                padding: 0;
+            }
+
+            .chat-shell {
+                width: 100%;
+                height: 100vh;
+                min-height: 100vh;
+                border: 0;
+                border-radius: 0;
+            }
+
+            .chat-header {
+                padding: 18px;
+            }
+
+            .messages {
+                padding: 16px;
+            }
+
+            .composer {
+                padding: 12px;
+            }
+
+            .composer button {
+                min-width: 84px;
+            }
+        }
+    </style>
+</head>
+<body>
+<main class="chat-shell">
+    <header class="chat-header">
+        <h1>Java Chatbot</h1>
+        <p>Java, Spring Boot, JVM, Maven, Gradle, OOP, Collections, Stream API, JPA, Hibernate, Spring Security ve Spring AI sorular&#305;n&#305; yan&#305;tlar.</p>
+    </header>
+
+    <section id="messages" class="messages" aria-live="polite">
+        <div class="message-row">
+            <div class="message bot">Merhaba. Java ekosistemiyle ilgili bir soru sorabilirsin.</div>
+        </div>
+    </section>
+
+    <form id="chatForm" class="composer">
+        <input
+                id="questionInput"
+                type="text"
+                name="question"
+                placeholder="&#214;rnek: Java'da record nedir?"
+                autocomplete="off"
+                required
+        >
+        <button id="sendButton" type="submit">G&#246;nder</button>
+    </form>
+</main>
+
+<script>
+    const chatForm = document.getElementById('chatForm');
+    const questionInput = document.getElementById('questionInput');
+    const messages = document.getElementById('messages');
+    const sendButton = document.getElementById('sendButton');
+
+    chatForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+
+        const question = questionInput.value.trim();
+        if (!question) {
+            return;
+        }
+
+        addMessage(question, 'user');
+        questionInput.value = '';
+        setLoading(true);
+
+        try {
+            const response = await fetch('/api/chat', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ question })
+            });
+
+            if (!response.ok) {
+                throw new Error('Request failed');
+            }
+
+            const data = await response.json();
+            addMessage(data.answer || 'Bir hata olu\u015ftu.', 'bot');
+        } catch (error) {
+            addMessage('Bir hata olu\u015ftu.', 'bot');
+        } finally {
+            setLoading(false);
+            questionInput.focus();
+        }
+    });
+
+    function addMessage(text, sender) {
+        const row = document.createElement('div');
+        row.className = `message-row ${sender}`;
+
+        const bubble = document.createElement('div');
+        bubble.className = `message ${sender}`;
+        bubble.textContent = text;
+
+        row.appendChild(bubble);
+        messages.appendChild(row);
+        messages.scrollTop = messages.scrollHeight;
+    }
+
+    function setLoading(isLoading) {
+        questionInput.disabled = isLoading;
+        sendButton.disabled = isLoading;
+        sendButton.textContent = isLoading ? 'Bekle...' : 'G\u00f6nder';
+    }
+</script>
+</body>
+</html>
